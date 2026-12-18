@@ -16,7 +16,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Settings (language, city, number of days, paths) are in `config.toml`. Konzum stores in
+Settings (language, chains, city, number of days, paths) are in `config.toml`. Each chain
+has its own section; a chain without a section is skipped. Konzum and Plodine stores in
 Rijeka are currently tracked.
 
 ## Usage
@@ -28,7 +29,7 @@ python -m tracker run              # fetch + import
 
 python -m tracker search trajno mlijeko dukat
 python -m tracker history 3850102019526     # product code or barcode
-python -m tracker compare 3850102019526
+python -m tracker compare 8445290619167     # the same barcode in both chains
 python -m tracker stats
 python -m tracker promos                    # check whether promotions are real discounts
 ```

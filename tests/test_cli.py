@@ -74,3 +74,16 @@ def test_promos_filter_by_reason(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "No results." in out
 
+
+def test_import_all_configured_chains(tmp_path, capsys):
+    import gzip
+    from tests.test_plodine import RIJEKA as PLODINE_RIJEKA, SAMPLE as PLODINE_SAMPLE
+    cfg = write_config(tmp_path)
+    cfg.write_text(cfg.read_text() + '[plodine]\ncity = "RIJEKA"\ndays = 7\nworkers = 1\n')
+    day_dir = tmp_path / "data" / "raw" / "plodine" / "2026-11-26"
+    day_dir.mkdir(parents=True)
+    (day_dir / (PLODINE_RIJEKA + ".gz")).write_bytes(gzip.compress(PLODINE_SAMPLE.read_bytes()))
+    run(cfg, "--lang", "en", "compare", "8445290619167")
+    out = capsys.readouterr().out
+    assert "konzum" in out and "plodine" in out
+    assert "Chain" in out

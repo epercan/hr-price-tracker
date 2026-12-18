@@ -13,9 +13,10 @@ def search(conn, term, limit=20):
         return []
     where = " AND ".join("cp.name_norm LIKE ?" for _ in words)
     return conn.execute(f"""
-        SELECT cp.code, cp.name, cp.brand, cp.barcode,
+        SELECT c.name AS chain, cp.code, cp.name, cp.brand, cp.barcode,
                MIN(p.price) AS min_price, MAX(p.price) AS max_price
         FROM chain_products cp
+        JOIN chains c ON c.id = cp.chain_id
         JOIN prices p ON p.chain_product_id = cp.id
         WHERE {where} AND p.date = ?
         GROUP BY cp.id
@@ -38,12 +39,14 @@ def history(conn, code):
 
 def compare(conn, code):
     return conn.execute(f"""
-        SELECT s.address, s.type, cp.name, p.price, p.unit_price, p.is_promo, p.base_price
+        SELECT c.name AS chain, s.address, s.type, cp.name, p.price, p.unit_price, p.is_promo,
+               p.base_price
         FROM prices p
         JOIN chain_products cp ON cp.id = p.chain_product_id
         JOIN stores s ON s.id = p.store_id
+        JOIN chains c ON c.id = s.chain_id
         WHERE {PRODUCT_FILTER} AND p.date = :day
-        ORDER BY p.price, s.address
+        ORDER BY p.price, c.name, s.address
     """, {"code": code, "day": last_date(conn)}).fetchall()
 
 

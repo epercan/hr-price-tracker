@@ -27,19 +27,26 @@ def yes(value):
     return t("yes") if value else ""
 
 
+def configured_chains(cfg):
+    return [(name, cls(), cfg[name]) for name, cls in CHAINS.items() if name in cfg]
+
+
 def cmd_fetch(cfg, args):
-    settings = cfg["konzum"]
-    start = time.time()
-    result = fetch(CHAINS["konzum"](), cfg["data_dir"], settings.get("city"), settings["days"],
-                   settings["workers"])
-    print(t("fetch_done", secs=time.time() - start, **result))
+    for name, chain, settings in configured_chains(cfg):
+        print(t("chain_header", chain=name))
+        start = time.time()
+        result = fetch(chain, cfg["data_dir"], settings.get("city"), settings["days"],
+                       settings["workers"])
+        print(t("fetch_done", secs=time.time() - start, **result))
 
 
 def cmd_import(cfg, args):
     conn = connect(cfg["db_path"])
-    start = time.time()
-    result = import_all(conn, CHAINS["konzum"](), cfg["data_dir"])
-    print(t("import_done", secs=time.time() - start, **result))
+    for name, chain, settings in configured_chains(cfg):
+        print(t("chain_header", chain=name))
+        start = time.time()
+        result = import_all(conn, chain, cfg["data_dir"])
+        print(t("import_done", secs=time.time() - start, **result))
 
 
 def cmd_run(cfg, args):
@@ -50,6 +57,7 @@ def cmd_run(cfg, args):
 def cmd_search(cfg, args):
     rows = queries.search(connect(cfg["db_path"]), " ".join(args.term), args.limit)
     print_table(rows, [
+        ("col_chain", lambda r: r["chain"]),
         ("col_code", lambda r: r["code"]),
         ("col_name", lambda r: r["name"]),
         ("col_brand", lambda r: r["brand"] or ""),
@@ -74,6 +82,7 @@ def cmd_compare(cfg, args):
     if rows:
         print(rows[0]["name"])
     print_table(rows, [
+        ("col_chain", lambda r: r["chain"]),
         ("col_store", lambda r: f"{r['address']} ({r['type']})"),
         ("col_price", lambda r: eur(r["price"])),
         ("col_unit_price", lambda r: eur(r["unit_price"])),
@@ -119,6 +128,7 @@ def cmd_promos(cfg, args):
     print()
     rows = [r for r in products.values() if not args.reason or r["reason"] == args.reason]
     print_table(rows[:args.limit], [
+        ("col_chain", lambda r: r["chain"]),
         ("col_name", lambda r: r["name"]),
         ("col_promo", lambda r: eur(r["promo_price"])),
         ("col_lowest_30d", lambda r: eur(r["lowest_30d"])),

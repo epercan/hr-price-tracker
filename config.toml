@@ -7,3 +7,8 @@ db_path = "data/tracker.db"
 city = "RIJEKA"
 days = 14
 workers = 4
+
+[plodine]
+city = "RIJEKA"
+days = 7
+workers = 2

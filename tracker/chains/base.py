@@ -68,3 +68,13 @@ class Chain(ABC):
 
     @abstractmethod
     def parse_store(self, filename: str) -> Store: ...
+
+    def raw_marker(self, ref, day_dir):
+        return day_dir / (ref.filename + ".gz")
+
+    def save_raw(self, content, ref, day_dir, city):
+        dest = self.raw_marker(ref, day_dir)
+        day_dir.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(dest.name + ".part")
+        tmp.write_bytes(gzip.compress(content))
+        tmp.rename(dest)

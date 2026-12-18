@@ -15,8 +15,9 @@ such as cijene-api).
 | Checkpoint | Content |
 |---|---|
 | 1 | Konzum: download, parsing, cleaning, SQLite database, CLI commands (`search`, `history`, `compare`, `stats`), Croatian/English interface |
-| 2 | Second chain, product matching without barcodes, promotion checks |
-| 3 | Web interface (Flask + Chart.js), notifications, cheapest basket, statistics |
+| 2 | Promotion check, second chain (Plodine), handling the new Konzum format |
+| 3 | Product matching without barcodes |
+| 4 | Web interface (Flask + Chart.js), notifications, cheapest basket, statistics |
 
 Out of scope: downloading all ~570 Konzum stores (too much data, ~1.4 GB per day). Stores are
 selected in the settings by city. The initial selection is Rijeka: 5 stores (Osječka 71 SUPER,
@@ -46,6 +47,25 @@ Nikole Tesle 9, Riva 16, Vatroslava Lisinskog 2 and the online shop), all availa
   `20261217-<OIB>,HIPERMARKET,OSJEČKA 71 51000 RIJEKA,SUPER-3271,ROBA,...` (addresses may contain
   commas) and the CSV uses `;` as the delimiter with an extra `EAN BARKOD` column. Both file name
   formats map to the same store code, so the price history continues.
+
+## Data source: Plodine
+
+- The page `https://www.plodine.hr/info-o-cijenama` links to one ZIP per day
+  (`cjenici_DD_MM_YYYY_HH_MM_SS.zip`, ~200 MB) holding the price lists of all ~160 stores.
+- Only the members whose store is in the configured city are kept (11 stores in Rijeka); the
+  rest of the archive is discarded, and a `<zip>.done` marker stops it from being downloaded
+  again.
+- Member names look like
+  `92510683607_SUPERMARKET_OSJECKA_50_51000_RIJEKA_007_ROBA_582_20261218_0330.csv`
+  (OIB, type, address, postcode, city, store code, ...). Until 2026-12-17 they had no OIB and
+  no `ROBA` (`HIPERMARKET_ZVONIMIROVA_3_51000_RIJEKA_061_581_17122026033004.csv`) and the
+  columns were in a different order; both are read by column name and keep the same store code.
+- The CSV is UTF-8 with `;` as the delimiter and prices like `,75`. The barcode is in the
+  `EAN barkod` column; `Barkod` is usually empty.
+- Products with the same barcode in Konzum and Plodine are linked to the same product, so
+  `compare` shows both chains. The names often differ a lot, e.g. Konzum's
+  "NAPITAK NES XPRESS BLACK 250ml" is Plodine's
+  "NESCAFE BARISTA STYLE AMERICANO 250 ML NESTLE".
 
 ## Data flow
 
@@ -80,8 +100,13 @@ Each chain is a class derived from a common base class:
 - `discover(date)` — list of files (URL, store, date) for a given day
 - `parse(path)` — reads a file and yields records in the common `PriceRecord` format
 - `parse_store(filename)` — store details from the file name
+- `raw_marker(ref, day_dir)` and `save_raw(content, ref, day_dir, city)` — where a downloaded
+  file is kept; the default stores it gzipped as is, Plodine unpacks the stores of one city
+  from its daily ZIP
 
-A new chain = one new module + an entry in the chain registry.
+A new chain = one new module + an entry in the chain registry + a section in `config.toml`.
+The date of a price list is the name of its day folder (`data/raw/<chain>/<date>/`), so file
+names do not need to carry a date in a fixed place.
 
 ## Database
 
@@ -167,11 +192,13 @@ hr-price-tracker/
 │   ├── fetch.py         downloading
 │   ├── chains/
 │   │   ├── base.py      base class, PriceRecord
-│   │   └── konzum.py
+│   │   ├── konzum.py
+│   │   └── plodine.py
 │   ├── clean.py
 │   ├── db.py            schema
 │   ├── load.py          import into the database
-│   └── queries.py       search, history, comparison, statistics
+│   ├── queries.py       search, history, comparison, statistics
+│   └── promotions.py    promotion check
 ├── tests/
 │   └── fixtures/
 ├── scripts/daily.sh
