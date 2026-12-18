@@ -6,6 +6,7 @@ from tracker.db import connect
 from tracker.load import import_all
 from tracker.queries import compare, history, search, stats
 
+POMSTICKS = "KRUMPIROVI ŠTAP POMSTICKS PAPRIKA 85g,90406649,LORENZ,0.09 kg,ko,2.09"
 XPRESS = "NAPITAK NES XPRESS BLACK 250ml,90391134,NESCAFE,0.25 l,ko,1.79,"
 
 
@@ -15,8 +16,8 @@ def with_xpress_price(price):
 
 @pytest.fixture
 def conn(tmp_path):
-    write_raw(tmp_path, RIJEKA.replace("20261126", "20261125"), with_xpress_price("1.99"),
-              day="2026-11-25")
+    day1 = with_xpress_price("1.99").replace(POMSTICKS, POMSTICKS.replace("2.09", "3.00"))
+    write_raw(tmp_path, RIJEKA.replace("20261126", "20261125"), day1, day="2026-11-25")
     write_raw(tmp_path, RIJEKA)
     write_raw(tmp_path, RIVA, with_xpress_price("1.69"))
     conn = connect(tmp_path / "test.db")
@@ -53,11 +54,19 @@ def test_compare_sorted_by_price(conn):
     assert [(r["address"], r["price"]) for r in rows] == [("RIVA 16", 1.69), ("OSJEČKA 71", 1.79)]
 
 
-def test_stats_counts_promo_above_base(conn):
+def test_stats_counts_promo_above_anchor(conn):
     s = stats(conn)
     assert s["stores"] == 2
     assert (s["first_date"], s["last_date"]) == ("2026-11-25", "2026-11-26")
-    assert any("POMSTICKS" in r["name"] for r in s["promo_above_base"])
-    top = s["biggest_changes"][0]
+    assert any("POMSTICKS" in r["name"] for r in s["promo_above_anchor"])
+
+
+def test_stats_changes_compare_same_store_only(conn):
+    top = stats(conn)["biggest_changes"][0]
     assert top["name"] == "NAPITAK NES XPRESS BLACK 250ml"
-    assert top["change_pct"] == pytest.approx((1.74 - 1.99) / 1.99 * 100)
+    assert top["change_pct"] == pytest.approx((1.79 - 1.99) / 1.99 * 100)
+
+
+def test_stats_changes_skip_promotions(conn):
+    names = [r["name"] for r in stats(conn)["biggest_changes"]]
+    assert not any("POMSTICKS" in n for n in names)

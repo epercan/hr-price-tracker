@@ -1,3 +1,4 @@
+import csv
 import gzip
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -46,6 +47,13 @@ def open_text(path):
     return open(path, encoding="utf-8", newline="")
 
 
+def read_rows(path):
+    with open_text(path) as f:
+        header = f.readline()
+        f.seek(0)
+        yield from csv.DictReader(f, delimiter=";" if ";" in header else ",")
+
+
 class Chain(ABC):
     name = ""
 
@@ -60,3 +68,13 @@ class Chain(ABC):
 
     @abstractmethod
     def parse_store(self, filename: str) -> Store: ...
+
+    def raw_marker(self, ref, day_dir):
+        return day_dir / (ref.filename + ".gz")
+
+    def save_raw(self, content, ref, day_dir, city):
+        dest = self.raw_marker(ref, day_dir)
+        day_dir.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(dest.name + ".part")
+        tmp.write_bytes(gzip.compress(content))
+        tmp.rename(dest)

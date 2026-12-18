@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date
 
 from tracker.i18n import t
 from tracker.clean import normalize_name, parse_quantity, quantity_from_name
@@ -58,7 +58,7 @@ def import_file(conn, chain, path):
         return None
 
     filename = path.name.removesuffix(".gz")
-    day = datetime.strptime(filename[:8], "%Y%m%d").date().isoformat()
+    day = date.fromisoformat(path.parent.name).isoformat()
     rows = 0
     with conn:
         chain_id = _chain_id(conn, chain.name)
