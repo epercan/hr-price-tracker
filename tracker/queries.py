@@ -60,19 +60,18 @@ def stats(conn):
             "SELECT AVG(is_promo) * 100 FROM prices WHERE date = ?", last) or 0,
     }
     result["biggest_changes"] = conn.execute("""
-        WITH a AS (SELECT chain_product_id, AVG(price) AS price FROM prices
-                   WHERE date = ? GROUP BY chain_product_id),
-             b AS (SELECT chain_product_id, AVG(price) AS price FROM prices
-                   WHERE date = ? GROUP BY chain_product_id)
-        SELECT cp.code, cp.name, a.price AS old_price, b.price AS new_price,
-               (b.price - a.price) / a.price * 100 AS change_pct
-        FROM a JOIN b USING (chain_product_id)
+        SELECT cp.code, cp.name, AVG(a.price) AS old_price, AVG(b.price) AS new_price,
+               (AVG(b.price) - AVG(a.price)) / AVG(a.price) * 100 AS change_pct
+        FROM prices a
+        JOIN prices b ON b.store_id = a.store_id AND b.chain_product_id = a.chain_product_id
         JOIN chain_products cp ON cp.id = a.chain_product_id
-        WHERE a.price > 0 AND a.price != b.price
+        WHERE a.date = ? AND b.date = ? AND a.is_promo = 0 AND b.is_promo = 0 AND a.price > 0
+        GROUP BY a.chain_product_id
+        HAVING old_price != new_price
         ORDER BY ABS(change_pct) DESC
         LIMIT 10
     """, (first, last)).fetchall()
-    result["promo_above_base"] = conn.execute("""
+    result["promo_above_anchor"] = conn.execute("""
         SELECT cp.code, cp.name, s.address, p.price, p.base_price
         FROM prices p
         JOIN chain_products cp ON cp.id = p.chain_product_id

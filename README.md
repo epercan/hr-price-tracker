@@ -30,6 +30,7 @@ python -m tracker search trajno mlijeko dukat
 python -m tracker history 3850102019526     # product code or barcode
 python -m tracker compare 3850102019526
 python -m tracker stats
+python -m tracker promos                    # check whether promotions are real discounts
 ```
 
 The interface is available in Croatian (default) and English. The default is set with
@@ -49,6 +50,22 @@ Date        Min    Max    Promo
 
 Running `fetch` and `import` again does not duplicate data: files already downloaded are
 skipped and imported files are recorded in the `import_log` table.
+
+## Promotion check
+
+`promos` looks at every product on promotion on a given day (default: the last day in the
+database) and compares it with our own price history for the same store over the previous
+30 days. A promotion is flagged when:
+
+- the regular price was raised shortly before the promotion and the promo price only returns
+  it to an earlier regular level (e.g. 2.49 € for weeks, 2.99 € the week before, then "on
+  sale" for 2.49 €),
+- the promo price is not lower than the lowest regular price in the last 30 days,
+- the same price was already charged in an earlier promotion within the last 30 days,
+- the chain publishes a lowest 30-day price that is higher than the lowest price we recorded,
+- the product has been "on promotion" for the whole period with no regular price at all.
+
+Products with no earlier history are counted but not judged.
 
 ## Scheduling
 

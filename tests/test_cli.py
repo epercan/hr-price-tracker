@@ -1,4 +1,4 @@
-from tests.conftest import RIJEKA, write_raw
+from tests.conftest import RIJEKA, SAMPLE, write_raw
 from tracker.__main__ import main
 
 
@@ -46,3 +46,31 @@ def test_help_in_english(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["--config", str(write_config(tmp_path)), "--lang", "en", "--help"])
     assert "Price tracking for retail chains" in capsys.readouterr().out
+
+
+def test_promos_command(tmp_path, capsys):
+    cfg = write_config(tmp_path)
+    xpress = "NAPITAK NES XPRESS BLACK 250ml,90391134,NESCAFE,0.25 l,ko,1.79,NE,"
+    day1 = SAMPLE.read_text(encoding="utf-8").replace(xpress, xpress.replace("1.79,NE", "1.49,NE"))
+    write_raw(tmp_path / "data", RIJEKA.replace("20261126", "20261125"), day1, day="2026-11-25")
+    day2 = SAMPLE.read_text(encoding="utf-8").replace(xpress, xpress.replace("1.79,NE,", "1.49,DA,Akcija"))
+    write_raw(tmp_path / "data", RIJEKA, day2)
+    main(["--config", str(cfg), "import"])
+    main(["--config", str(cfg), "--lang", "en", "promos"])
+    out = capsys.readouterr().out
+    assert "Promotions on 2026-11-26" in out
+    assert "NAPITAK NES XPRESS BLACK 250ml" in out
+    assert "not below 30-day low" in out
+
+
+def test_promos_filter_by_reason(tmp_path, capsys):
+    cfg = write_config(tmp_path)
+    xpress = "NAPITAK NES XPRESS BLACK 250ml,90391134,NESCAFE,0.25 l,ko,1.79,NE,"
+    day1 = SAMPLE.read_text(encoding="utf-8").replace(xpress, xpress.replace("1.79,NE", "1.49,NE"))
+    write_raw(tmp_path / "data", RIJEKA.replace("20261126", "20261125"), day1, day="2026-11-25")
+    main(["--config", str(cfg), "import"])
+    capsys.readouterr()
+    main(["--config", str(cfg), "--lang", "en", "promos", "--reason", "raised_before"])
+    out = capsys.readouterr().out
+    assert "No results." in out
+

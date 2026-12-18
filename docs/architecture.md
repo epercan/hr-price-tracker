@@ -31,6 +31,12 @@ Nikole Tesle 9, Riva 16, Vatroslava Lisinskog 2 and the online shop), all availa
 - The CSV is UTF-8, ~26,000 rows and ~2.4 MB per store. Columns: name, code, brand, net
   quantity, unit, retail price, special sale (DA/NE), special sale name, unit price, barcode,
   base price.
+- The "base price" (BAZNA CIJENA) is the anchor price required by the Government decisions on
+  price lists (NN 101/26, NN 110/26): the regular price on 2025-05-02 for food, drinks,
+  cosmetics and household goods, 2026-09-10 for categories added later, or the first day a new
+  product was sold. In 99.7 % of products it equals the old "anchor price on 2025-05-02" column.
+  A promotion priced above it is therefore not a fake discount, only a sign the price has risen
+  since the anchor date.
 - Konzum changed the format on 2026-11-17. The old format (until 2026-11-16) had separate
   columns for the promo price, the lowest price in the last 30 days and the anchor price on
   2025-05-02. The new format has a promo flag (DA/NE) and a "base price" instead. The parser
@@ -102,6 +108,26 @@ chains ─< stores ─< prices >─ chain_products >─ products
 - net quantity (`0.25 l`, `1.00 kg`, `500ml`) → amount + base unit (l, kg, kom)
 - names: lowercase, collapsed whitespace, diacritics removed for comparison
 - brand and quantity extracted from the name (groundwork for matching without barcodes)
+
+## Promotion check
+
+`tracker/promotions.py` judges every product on promotion on a given day against our own
+history for the same store in the previous 30 days:
+
+- `raised_before` — the last regular price before the promotion was higher than the promo
+  price, and an earlier regular price was not higher than the promo price (price raised, then
+  "discounted" back)
+- `not_lower` — the promo price is not below the lowest regular price in the window
+- `repeated_promo` — the promo price equals a price from an earlier promotion in the window
+- `published_mismatch` — the chain's published lowest 30-day price is higher than the lowest
+  price we recorded
+- `always_promo` — no regular price in the window at all
+
+Since 2026-11-17 Konzum no longer publishes the lowest 30-day price, so our own history is the
+only reliable source.
+
+`stats` compares the first and last day only for the same store and only for regular
+(non-promo) prices, so a promotion ending is not reported as a price rise.
 
 ## Interface language
 
