@@ -36,6 +36,10 @@ Nikole Tesle 9, Riva 16, Vatroslava Lisinskog 2 and the online shop), all availa
   2025-05-02. The new format has a promo flag (DA/NE) and a "base price" instead. The parser
   detects the format from the header and maps both to the same record. When a chain does not
   publish the lowest 30-day price, it is computed from our own history.
+- On 2026-12-09 Konzum changed format again: file names now look like
+  `20261217-<OIB>,HIPERMARKET,OSJEČKA 71 51000 RIJEKA,SUPER-3271,ROBA,...` (addresses may contain
+  commas) and the CSV uses `;` as the delimiter with an extra `EAN BARKOD` column. Both file name
+  formats map to the same store code, so the price history continues.
 
 ## Data flow
 

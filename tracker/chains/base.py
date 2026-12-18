@@ -1,3 +1,4 @@
+import csv
 import gzip
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -44,6 +45,13 @@ def open_text(path):
     if path.suffix == ".gz":
         return gzip.open(path, "rt", encoding="utf-8", newline="")
     return open(path, encoding="utf-8", newline="")
+
+
+def read_rows(path):
+    with open_text(path) as f:
+        header = f.readline()
+        f.seek(0)
+        yield from csv.DictReader(f, delimiter=";" if ";" in header else ",")
 
 
 class Chain(ABC):

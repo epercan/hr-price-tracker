@@ -96,3 +96,33 @@ def test_parse_old_format():
     assert regular.is_promo is False
     assert regular.price == 0.99
     assert regular.lowest_30d is None
+
+
+NEW_FILENAME = ("20261217-62226620908,HIPERMARKET,OSJEČKA 71 51000 RIJEKA,SUPER-3271,"
+                "ROBA,125710,20261217_0525.CSV")
+
+
+def test_parse_store_new_filename_format():
+    assert parse_store(NEW_FILENAME) == Store(
+        code="3271", type="SUPER", address="OSJEČKA 71", postcode="51000", city="RIJEKA"
+    )
+
+
+def test_parse_semicolon_format():
+    path = FIXTURES / "konzum_sample_2026_12.csv"
+    records = _records(path)
+    assert len(records) == len(path.read_text(encoding="utf-8").splitlines()) - 1
+    first = records[0]
+    assert first.name == "NEG PIĆE FRUC MULTI 1.5L PET"
+    assert first.price == 1.75
+    assert first.barcode == "3838945501231"
+    assert first.base_price == 1.75
+    assert any(r.is_promo for r in records)
+
+
+def test_parse_store_new_format_address_with_comma():
+    name = ("20261217-62226620908,MINIMARKET,OBALA 3, 13 20270 VELA LUKA,MALI-0799,"
+            "ROBA,125453,20261217_0527.CSV")
+    assert parse_store(name) == Store(
+        code="0799", type="MALI", address="OBALA 3, 13", postcode="20270", city="VELA LUKA"
+    )

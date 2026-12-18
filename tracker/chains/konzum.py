@@ -1,4 +1,3 @@
-import csv
 import re
 from datetime import date
 from urllib.parse import unquote
@@ -6,7 +5,7 @@ from urllib.parse import unquote
 import requests
 from bs4 import BeautifulSoup
 
-from tracker.chains.base import Chain, FileRef, PriceRecord, Store, open_text
+from tracker.chains.base import Chain, FileRef, PriceRecord, Store, read_rows
 from tracker.clean import clean_barcode, parse_price
 
 BASE_URL = "https://www.konzum.hr/cjenici"
@@ -29,12 +28,17 @@ def parse_dates(html):
 
 
 def parse_store(filename):
-    parts = filename.split(",")
-    store_type = parts[0].split("-", 1)[1]
-    m = re.match(r"^(.*?)\s+(\d{5})\s+(.+)$", parts[1].strip())
-    address, postcode, city = m.groups() if m else (parts[1].strip(), "", "")
-    return Store(code=parts[2].strip(), type=store_type, address=address,
-                 postcode=postcode, city=city)
+    parts = [p.strip() for p in filename.split(",")]
+    if parts[0].split("-", 1)[1].isdigit():
+        # since 2026-12-09: DATE-OIB,TYPE,ADDRESS,TYPE-CODE,...
+        i = next(i for i, p in enumerate(parts) if re.fullmatch(r"[A-Z]+-\d+", p))
+        store_type, code = parts[i].split("-")
+        location = ", ".join(parts[2:i])
+    else:
+        store_type, code, location = parts[0].split("-", 1)[1], parts[2], parts[1]
+    m = re.match(r"^(.*?)\s+(\d{5})\s+(.+)$", location)
+    address, postcode, city = m.groups() if m else (location, "", "")
+    return Store(code=code, type=store_type, address=address, postcode=postcode, city=city)
 
 
 class KonzumChain(Chain):
@@ -72,9 +76,8 @@ class KonzumChain(Chain):
         return parse_store(filename)
 
     def parse(self, path):
-        with open_text(path) as f:
-            for row in csv.DictReader(f):
-                yield self._record(row)
+        for row in read_rows(path):
+            yield self._record(row)
 
     def _record(self, row):
         get = lambda key: (row.get(key) or "").strip()
@@ -101,6 +104,6 @@ class KonzumChain(Chain):
             promo_name=get("NAZIV POSEBNOG OBLIKA PRODAJE") or None,
             base_price=base_price,
             lowest_30d=parse_price(get("NAJNIŽA CIJENA U POSLJEDNIH 30 DANA")),
-            barcode=clean_barcode(get("BARKOD")),
+            barcode=clean_barcode(get("BARKOD") or get("EAN BARKOD")),
             anchor_price=parse_price(get("SIDRENA CIJENA NA 2.5.2025")),
         )
